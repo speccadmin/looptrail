@@ -87,6 +87,8 @@ button:disabled{opacity:.35;cursor:default}
 .card .primary{width:100%}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
 .check input{width:20px;height:20px;accent-color:var(--pen);margin:0}
+.check.sub{margin-left:30px;font-weight:500}
+.check.sub[hidden]{display:none}
 .top .wrap{align-items:center}
 .hicons{display:flex;gap:2px;margin-left:auto;margin-right:-8px}
 .icon{width:44px;height:44px;padding:0;border:0;border-radius:10px;color:#fff;display:grid;place-items:center}
@@ -239,6 +241,8 @@ dialog p{margin:0 0 20px}
   <div class="dhead"><h2 id="seth">Settings</h2><button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
   <label class="check"><input type="checkbox" id="mist"> Show mistakes as I go</label>
   <p class="tlabel" id="tmh">Timer</p>
+  <label class="check"><input type="checkbox" id="hidet"> Hide timer</label>
+  <label class="check sub" id="finrow" hidden><input type="checkbox" id="fint"> Show timer on finish</label>
   <div class="seg two" role="radiogroup" aria-labelledby="tmh" aria-describedby="tmnote">
     <input type="radio" name="timer" id="tm-open" value="open"><label for="tm-open">While open</label>
     <input type="radio" name="timer" id="tm-start" value="start"><label for="tm-start">Since start</label>
@@ -298,7 +302,10 @@ dialog p{margin:0 0 20px}
   let hist = [], redo = [], elapsed = 0, runStart = null, solved = false, started = false, hints = 0, revealed = false;
   let t0 = 0, te = 0; // wall-clock time of the first move and of the solve
   let flash = null, flashT = 0, revealArm = false, revealT = 0, drag = null;
-  let prefs = { size: 8, level: 0, mistakes: false, timer: 'open' }, best = {}, count = 0;
+  let prefs = { size: 8, level: 0, mistakes: false, timer: 'open', hideTimer: false, finishTime: false }, best = {}, count = 0;
+  // the clock shows unless hidden; with "Show timer on finish" it comes back once the puzzle is solved
+  const showClock = () => !prefs.hideTimer || (solved && !revealed && prefs.finishTime);
+  const onClock = s => prefs.hideTimer ? '' : `, ${fmt(slotTime(s))} on the clock`;
   // one game per size + difficulty, keyed "8-0"; prefs.size/level is the one on the board
   let games = {};
   const cache = new Map(), undoMem = new Map();
@@ -478,6 +485,7 @@ dialog p{margin:0 0 20px}
   function updateBar() {
     if (!P) return;
     $('clock').textContent = fmt(now());
+    $('clock').hidden = !showClock();
     $('meta').textContent = `${P.size}×${P.size} · ${LV[P.level]}`;
     $('pidbtn').textContent = `ID ${P.id}`;
     $('prog').textContent = `${A.done} of ${g.V} dots`;
@@ -502,7 +510,7 @@ dialog p{margin:0 0 20px}
     const t = now(), k = `${P.size}-${P.level}`;
     if (revealed) { say('Solution shown. Try a new puzzle.'); return; }
     count++;
-    let txt = `Solved in ${fmt(t)}`;
+    let txt = showClock() ? `Solved in ${fmt(t)}` : 'Solved';
     if (hints) txt += ` with ${hints} hint${hints > 1 ? 's' : ''}.`;
     else {
       txt += '.';
@@ -591,7 +599,7 @@ dialog p{margin:0 0 20px}
     const cur = games[key(P.size, P.level)], name = label(P.size, P.level);
     if (!ongoing(cur)) { newPuzzle(); return; }
     ask('Start a new puzzle?',
-      `Your ${name} game in progress (puzzle ${cur.id}, ${fmt(slotTime(cur))} on the clock) will be replaced.`,
+      `Your ${name} game in progress (puzzle ${cur.id}${onClock(cur)}) will be replaced.`,
       `Start a new ${name} puzzle`
     ).then(yes => { if (yes) newPuzzle(); });
   }
@@ -613,7 +621,7 @@ dialog p{margin:0 0 20px}
     const go = () => { inp.value = ''; $('iddlg').close(); openPuzzle(q.id, null, () => say(`Puzzle ${q.id}: ${name}.`)); };
     if (!ongoing(cur)) { go(); return; }
     ask(`Replace your ${name} game?`,
-      `You have ${q.size === 8 ? 'an' : 'a'} ${name} game in progress: puzzle ${cur.id}, ${fmt(slotTime(cur))} on the clock. Puzzle ${q.id} is also ${name}, so playing it replaces that game.`,
+      `You have ${q.size === 8 ? 'an' : 'a'} ${name} game in progress: puzzle ${cur.id}${onClock(cur)}. Puzzle ${q.id} is also ${name}, so playing it replaces that game.`,
       `Replace my ${name} game`
     ).then(yes => { if (yes) go(); else say(`Kept your ${name} game.`); });
   }
@@ -791,6 +799,8 @@ dialog p{margin:0 0 20px}
     if (ev.target === d && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom)) d.close();
   }));
   $('mist').onchange = ev => { prefs.mistakes = ev.target.checked; render(); save(); };
+  $('hidet').onchange = ev => { prefs.hideTimer = ev.target.checked; syncPrefs(); updateBar(); save(); };
+  $('fint').onchange = ev => { prefs.finishTime = ev.target.checked; updateBar(); save(); };
   document.querySelectorAll('input[name=size], input[name=level]').forEach(i => i.onchange = pick);
   document.querySelectorAll('input[name=timer]').forEach(i => i.onchange = () => { prefs.timer = i.value; $('clock').textContent = fmt(now()); save(); });
   document.addEventListener('keydown', ev => {
@@ -812,6 +822,9 @@ dialog p{margin:0 0 20px}
     const tm = $('tm-' + prefs.timer) || $('tm-open');
     tm.checked = true; prefs.timer = tm.value;
     $('mist').checked = prefs.mistakes;
+    prefs.hideTimer = !!prefs.hideTimer; prefs.finishTime = !!prefs.finishTime;
+    $('hidet').checked = prefs.hideTimer; $('fint').checked = prefs.finishTime;
+    $('finrow').hidden = !prefs.hideTimer;
     $('lvlnote').textContent = NOTES[prefs.level];
   }
 
