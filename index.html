@@ -321,7 +321,8 @@ dialog p{margin:0 0 20px}
   const snap = () => { stash(); return { games, prefs, best, count }; };
   const puzzle = id => { if (!cache.has(id)) cache.set(id, LoopTrail.fromId(id)); return cache.get(id); };
   const slotOf = id => { const q = LoopTrail.parseId(id); return q && SIZES.includes(q.size) ? key(q.size, q.level) : null; };
-  const ongoing = s => !!(s && s.st && !s.s);
+  // in progress = not solved and the player has lines or × marks on the board
+  const ongoing = s => !!(s && !s.s && /[^a]/.test(s.m || ''));
 
   // the game on the board, written into its slot
   function stash() {
@@ -583,6 +584,17 @@ dialog p{margin:0 0 20px}
     if (s && !s.s) openPuzzle(s.id, s, () => say(s.st ? `Back to your ${label(size, level)} game.` : ''));
     else newPuzzle(size, level);
   }
+  // New puzzle button: ask first if it would throw away a game in progress
+  function askNew() {
+    if (!P) { newPuzzle(); return; }
+    stash();
+    const cur = games[key(P.size, P.level)], name = label(P.size, P.level);
+    if (!ongoing(cur)) { newPuzzle(); return; }
+    ask('Start a new puzzle?',
+      `Your ${name} game in progress (puzzle ${cur.id}, ${fmt(slotTime(cur))} on the clock) will be replaced.`,
+      `Start a new ${name} puzzle`
+    ).then(yes => { if (yes) newPuzzle(); });
+  }
   function playId(ev) {
     ev.preventDefault();
     const inp = $('pid'), err = $('iderr'), raw = inp.value.trim();
@@ -761,7 +773,7 @@ dialog p{margin:0 0 20px}
   $('hint').onclick = hint;
   $('reset').onclick = clearBoard;
   $('reveal').onclick = reveal;
-  $('new').onclick = () => newPuzzle();
+  $('new').onclick = askNew;
   $('next').onclick = () => newPuzzle();
   $('idform').onsubmit = playId;
   $('pid').oninput = () => { $('iderr').textContent = ''; };
