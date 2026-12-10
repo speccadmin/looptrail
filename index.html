@@ -25,7 +25,7 @@
    COLOUR white ground, black ink, trail red band and finished loop, pen blue for your lines, amber for mistakes
    TYPE Barlow Condensed 700 + Barlow
    LAYOUT laptop: red band, board as large as the screen allows, panel right; phone: band, board, tools, panel */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#121416);--ink:light-dark(#151515,#ecebe8);--soft:light-dark(#5b5f64,#a3a7ac);--rule:light-dark(#dcdcd8,#30353a);--panel:light-dark(#f3f3f1,#1b1e21);--pen:light-dark(#1d5fa0,#7db6ef);--trail:light-dark(#d4271b,#ff5d4a);--warn:light-dark(#df7800,#ffab3d);--band:light-dark(#d4271b,#8f1d14)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121416);--ink:light-dark(#151515,#ecebe8);--soft:light-dark(#5b5f64,#a3a7ac);--rule:light-dark(#dcdcd8,#30353a);--panel:light-dark(#f3f3f1,#1b1e21);--pen:light-dark(#1d5fa0,#7db6ef);--trail:light-dark(#d4271b,#ff5d4a);--warn:light-dark(#df7800,#ffab3d);--band:light-dark(#d4271b,#8f1d14);--mine:var(--pen);--bad:var(--warn)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -48,14 +48,14 @@ h2{font:600 22px/1.1 'Barlow Condensed',sans-serif;margin:0 0 12px}
 .sheet.busy svg{opacity:.3}
 .frame{fill:none;stroke:var(--ink);stroke-width:.025}
 .dot{fill:var(--ink)}
-.ring{fill:none;stroke:var(--warn);stroke-width:.06}
+.ring{fill:none;stroke:var(--bad);stroke-width:.06}
 .ln{stroke-linecap:round}
 .ln.g{stroke:var(--ink);stroke-width:.085}
-.ln.p{stroke:var(--pen);stroke-width:.1}
-.ln.bad{stroke:var(--warn)}
-.ln.wrong{stroke:var(--warn);stroke-dasharray:.1 .12}
+.ln.p{stroke:var(--mine);stroke-width:.1}
+.ln.bad{stroke:var(--bad)}
+.ln.wrong{stroke:var(--bad);stroke-dasharray:.1 .12}
 .x{stroke:var(--soft);stroke-width:.045;stroke-linecap:round;fill:none}
-.x.wrong{stroke:var(--warn);stroke-width:.06}
+.x.wrong{stroke:var(--bad);stroke-width:.06}
 .flash{animation:blink .5s 4}
 @keyframes blink{50%{opacity:.15}}
 .trail{fill:none;stroke:var(--trail);stroke-width:.13;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:paint 2.8s ease-in-out .1s forwards}
@@ -88,6 +88,14 @@ button:disabled{opacity:.35;cursor:default}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
 .check input{width:20px;height:20px;accent-color:var(--pen);margin:0}
 .check.sub{margin-left:30px;font-weight:500}
+.colors{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;margin:0 0 8px}
+.crow{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:600;cursor:pointer}
+.crow input{width:46px;height:34px;padding:0;border:1.5px solid var(--ink);border-radius:8px;background:none;cursor:pointer;-webkit-appearance:none;appearance:none}
+.crow input::-webkit-color-swatch-wrapper{padding:3px}
+.crow input::-webkit-color-swatch{border:0;border-radius:5px}
+.crow input::-moz-color-swatch{border:0;border-radius:5px}
+.crow input:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.colors .link[hidden]{display:none}
 .check.sub[hidden]{display:none}
 .top .wrap{align-items:center}
 .hicons{display:flex;gap:2px;margin-left:auto;margin-right:-8px}
@@ -248,6 +256,12 @@ dialog p{margin:0 0 20px}
     <input type="radio" name="timer" id="tm-start" value="start"><label for="tm-start">Since start</label>
   </div>
   <p class="note" id="tmnote">While open pauses when you leave the page. Since start counts from your first move, even while you’re away.</p>
+  <p class="tlabel">Line colours</p>
+  <div class="colors">
+    <label class="crow"><input type="color" id="cmine"> My lines</label>
+    <label class="crow"><input type="color" id="cbad"> Wrong lines</label>
+    <button id="creset" class="link" hidden>Reset</button>
+  </div>
   <div class="drow">
     <button id="reveal" class="link">Show solution</button>
     <button id="cset" class="link">Cookie settings</button>
@@ -302,7 +316,19 @@ dialog p{margin:0 0 20px}
   let hist = [], redo = [], elapsed = 0, runStart = null, solved = false, started = false, hints = 0, revealed = false;
   let t0 = 0, te = 0; // wall-clock time of the first move and of the solve
   let flash = null, flashT = 0, revealArm = false, revealT = 0, drag = null;
-  let prefs = { size: 8, level: 0, mistakes: false, timer: 'open', hideTimer: false, finishTime: false }, best = {}, count = 0;
+  let prefs = { size: 8, level: 0, mistakes: false, timer: 'open', hideTimer: false, finishTime: false, mine: null, bad: null }, best = {}, count = 0;
+  // line colours: null = the built-in colour for light or dark mode, else a #rrggbb the player picked
+  const HEX = /^#[0-9a-f]{6}$/i, darkMode = matchMedia('(prefers-color-scheme: dark)');
+  const DEF = { mine: ['#1d5fa0', '#7db6ef'], bad: ['#df7800', '#ffab3d'] };
+  function applyColors() {
+    for (const k of ['mine', 'bad']) {
+      if (!HEX.test(prefs[k] || '')) prefs[k] = null;
+      if (prefs[k]) document.documentElement.style.setProperty('--' + k, prefs[k]);
+      else document.documentElement.style.removeProperty('--' + k);
+      $('c' + k).value = prefs[k] || DEF[k][darkMode.matches ? 1 : 0];
+    }
+    $('creset').hidden = !prefs.mine && !prefs.bad;
+  }
   // the clock shows unless hidden; with "Show timer on finish" it comes back once the puzzle is solved
   const showClock = () => !prefs.hideTimer || (solved && !revealed && prefs.finishTime);
   const onClock = s => prefs.hideTimer ? '' : `, ${fmt(slotTime(s))} on the clock`;
@@ -801,6 +827,12 @@ dialog p{margin:0 0 20px}
   $('mist').onchange = ev => { prefs.mistakes = ev.target.checked; render(); save(); };
   $('hidet').onchange = ev => { prefs.hideTimer = ev.target.checked; syncPrefs(); updateBar(); save(); };
   $('fint').onchange = ev => { prefs.finishTime = ev.target.checked; updateBar(); save(); };
+  for (const k of ['mine', 'bad']) {
+    $('c' + k).oninput = ev => { prefs[k] = ev.target.value; applyColors(); };
+    $('c' + k).onchange = ev => { prefs[k] = ev.target.value; applyColors(); save(); };
+  }
+  $('creset').onclick = () => { prefs.mine = prefs.bad = null; applyColors(); save(); };
+  darkMode.addEventListener('change', applyColors);
   document.querySelectorAll('input[name=size], input[name=level]').forEach(i => i.onchange = pick);
   document.querySelectorAll('input[name=timer]').forEach(i => i.onchange = () => { prefs.timer = i.value; $('clock').textContent = fmt(now()); save(); });
   document.addEventListener('keydown', ev => {
@@ -825,6 +857,7 @@ dialog p{margin:0 0 20px}
     prefs.hideTimer = !!prefs.hideTimer; prefs.finishTime = !!prefs.finishTime;
     $('hidet').checked = prefs.hideTimer; $('fint').checked = prefs.finishTime;
     $('finrow').hidden = !prefs.hideTimer;
+    applyColors();
     $('lvlnote').textContent = NOTES[prefs.level];
   }
 
