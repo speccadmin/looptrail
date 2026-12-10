@@ -1,7 +1,7 @@
 /* Loop Trail offline support. App files: network first (so updates arrive),
    the saved copy when offline or slow. Fonts: saved copy first. */
-const CACHE = 'looptrail-v1';
-const FILES = ['./', 'index.html', 'engine.js', 'manifest.json', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'looptrail-v2';
+const FILES = ['./', 'index.html', 'engine.js', 'manifest.json', 'icons/heart-180.png', 'icons/heart-192.png', 'icons/heart-512.png'];
 // must match the stylesheet link in index.html exactly
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap';
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
