@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loop Trail</title>
+<meta name="claude:search" content="Loop Trail is a dot-grid logic puzzle game: draw one closed loop through every dot, using the lines already printed on the board. Every puzzle is generated with exactly one solution, in sizes from 6×6 to 12×12 and three difficulties. Each puzzle has a 7-digit ID, so you can share it or play a specific puzzle again. Drag across dots or tap the gaps to draw, and a red trail paints the finished loop. Similar to Hamiltonian cycle, Pure Loop and newspaper loop puzzles.">
+<!-- home-screen app: icon, full screen, red status bar area -->
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Loop Trail">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#d4271b" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#8f1d14" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday puzzle, calm and printed
+   IDEA a hiking map sheet: dots are cairns, your loop is the trail, the finished route gets painted trail red
+   PICTURE the board itself, a large framed square of dots
+   COLOUR white ground, black ink, trail red band and finished loop, pen blue for your lines, amber for mistakes
+   TYPE Barlow Condensed 700 + Barlow
+   LAYOUT laptop: red band, board as large as the screen allows, panel right; phone: band, board, tools, panel */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121416);--ink:light-dark(#151515,#ecebe8);--soft:light-dark(#5b5f64,#a3a7ac);--rule:light-dark(#dcdcd8,#30353a);--panel:light-dark(#f3f3f1,#1b1e21);--pen:light-dark(#1d5fa0,#7db6ef);--trail:light-dark(#d4271b,#ff5d4a);--warn:light-dark(#df7800,#ffab3d);--band:light-dark(#d4271b,#8f1d14)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior-y:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+.top{background:var(--band);color:#fff}
+.top .wrap{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 20px;padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:16px}
+h1{font:700 44px/1.05 'Barlow Condensed',sans-serif;letter-spacing:-.01em;margin:0}
+.top p{margin:0;font-size:17px}
+h2{font:600 22px/1.1 'Barlow Condensed',sans-serif;margin:0 0 12px}
+.game{--bw:max(420px,calc(100svh - 210px));display:grid;grid-template-columns:minmax(0,var(--bw)) 300px;justify-content:center;gap:28px 44px;padding-top:20px;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));align-items:start}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;min-height:50px;margin-bottom:8px}
+.clock{font:700 34px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meta{color:var(--soft);font-size:15px;white-space:nowrap}
+.grow{flex:1}
+.sheet{position:relative;width:100%;aspect-ratio:1;margin:0}
+.sheet svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair;transition:opacity .2s}
+.sheet.busy svg{opacity:.3}
+.frame{fill:none;stroke:var(--ink);stroke-width:.025}
+.dot{fill:var(--ink)}
+.ring{fill:none;stroke:var(--warn);stroke-width:.06}
+.ln{stroke-linecap:round}
+.ln.g{stroke:var(--ink);stroke-width:.085}
+.ln.p{stroke:var(--pen);stroke-width:.1}
+.ln.bad{stroke:var(--warn)}
+.ln.wrong{stroke:var(--warn);stroke-dasharray:.1 .12}
+.x{stroke:var(--soft);stroke-width:.045;stroke-linecap:round;fill:none}
+.x.wrong{stroke:var(--warn);stroke-width:.06}
+.flash{animation:blink .5s 4}
+@keyframes blink{50%{opacity:.15}}
+.trail{fill:none;stroke:var(--trail);stroke-width:.13;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:paint 2.8s ease-in-out .1s forwards}
+@keyframes paint{to{stroke-dashoffset:0}}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.msg{min-height:1.5em;margin:10px 0 0;color:var(--soft)}
+.msg.ok{color:var(--ink);font-weight:600}
+button{font:600 16px/1 Barlow,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+button,.seg label,.check{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media (hover:hover){button:hover:not(:disabled){background:var(--panel)}}
+button:focus-visible,.check input:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+.primary{background:var(--band);border-color:var(--band);color:#fff}
+@media (hover:hover){.primary:hover:not(:disabled){background:color-mix(in srgb,var(--band) 82%,#000)}}
+.link{border:0;padding:0;min-height:44px;color:var(--soft);text-decoration:underline;text-underline-offset:3px;background:none}
+@media (hover:hover){.link:hover:not(:disabled){background:none;color:var(--ink)}}
+.panel{display:grid;gap:18px}
+.card{background:var(--panel);border-radius:14px;padding:16px}
+.seg{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:10px;overflow:hidden;margin:0 0 10px}
+.seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tlabel{font-weight:600;margin:8px 0 8px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{display:flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;font-weight:600;border-left:1.5px solid var(--ink);white-space:nowrap}
+.seg label:first-of-type{border-left:0}
+.seg input:checked+label{background:var(--ink);color:var(--bg)}
+.seg input:focus-visible+label{outline:3px solid var(--pen);outline-offset:-4px}
+.note{color:var(--soft);font-size:15px;margin:0 0 12px}
+.card .primary{width:100%}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--pen);margin:0}
+.rules{margin:0;padding-left:20px}
+.rules li{margin-bottom:6px}
+.rules b{font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--soft);font-size:14px}
+th:first-child,td:first-child{text-align:left}
+.idbtn{font:500 15px/1 Barlow,system-ui,sans-serif;min-height:44px;padding:0;border:0;border-radius:0;color:var(--soft);text-decoration:underline dotted;text-underline-offset:4px;font-variant-numeric:tabular-nums}
+@media (hover:hover){.idbtn:hover:not(:disabled){background:none;color:var(--ink)}}
+.idform{border-top:1px solid var(--rule);margin-top:16px;padding-top:14px}
+.idform label{display:block;font-weight:600;margin-bottom:8px}
+.idrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.idrow input{font:600 18px/1 Barlow,system-ui,sans-serif;letter-spacing:.06em;font-variant-numeric:tabular-nums;width:100%;min-height:44px;padding:0 12px;border:1.5px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink)}
+.idrow input::placeholder{color:var(--soft);font-weight:500;letter-spacing:0}
+.idrow input:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.err{color:var(--trail);font-size:15px;margin:8px 0 0}
+.err:empty{display:none}
+.consent{position:sticky;bottom:0;z-index:5;background:var(--panel);border-top:1.5px solid var(--ink);box-shadow:0 -6px 20px rgb(0 0 0/.12)}
+.consent .wrap{display:flex;align-items:center;flex-wrap:wrap;gap:12px 28px;padding-top:14px;padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+.consent p{margin:0;flex:1 1 420px}
+.consent .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:0 0 auto;min-width:240px}
+dialog{border:0;border-radius:14px;padding:22px;width:min(460px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.35)}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+dialog h2{margin-bottom:8px}
+dialog p{margin:0 0 20px}
+.dbtns{display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:8px}
+.dbtns button{flex:1 1 auto}
+.solid{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+@media (hover:hover){.solid:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 80%,var(--bg))}}
+@media (max-width:860px){
+  .game{grid-template-columns:minmax(0,640px)}
+  .panel{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+}
+@media (max-width:600px){
+  h1{font-size:34px}
+  .top p{font-size:15px}
+  .top .wrap{padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:12px}
+  .game{padding-top:10px}
+  .clock{font-size:28px}
+  .bar{min-height:44px}
+  .consent .btns{flex-basis:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  .trail{animation:none;stroke-dashoffset:0}
+  .flash{animation:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Loop Trail</h1>
+    <p>Draw one closed loop through every dot.</p>
+  </div>
+</header>
+
+<main class="wrap game">
+  <section class="boardcol" aria-label="Puzzle">
+    <div class="bar">
+      <span class="clock" id="clock">0:00</span>
+      <span class="meta"><span id="meta"></span> · <button id="pidbtn" class="idbtn" title="Copy the puzzle ID"></button></span>
+      <span class="grow"></span>
+      <span class="meta" id="prog"></span>
+      <button id="next" class="primary" hidden>Next puzzle</button>
+    </div>
+    <figure class="sheet" id="sheet">
+      <svg id="board" role="img" aria-label="Puzzle board"></svg>
+    </figure>
+    <div class="tools">
+      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+      <button id="hint">Hint</button>
+      <button id="reset">Clear</button>
+    </div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+  </section>
+
+  <aside class="panel">
+    <section class="card" aria-labelledby="ngh">
+      <h2 id="ngh">Size and difficulty</h2>
+      <div class="seg" role="radiogroup" aria-label="Size">
+        <input type="radio" name="size" id="s6" value="6"><label for="s6">6×6</label>
+        <input type="radio" name="size" id="s8" value="8"><label for="s8">8×8</label>
+        <input type="radio" name="size" id="s10" value="10"><label for="s10">10×10</label>
+        <input type="radio" name="size" id="s12" value="12"><label for="s12">12×12</label>
+      </div>
+      <div class="seg three" role="radiogroup" aria-label="Difficulty">
+        <input type="radio" name="level" id="l0" value="0"><label for="l0">Easy</label>
+        <input type="radio" name="level" id="l1" value="1"><label for="l1">Medium</label>
+        <input type="radio" name="level" id="l2" value="2"><label for="l2">Hard</label>
+      </div>
+      <p class="note" id="lvlnote"></p>
+      <button id="new" class="primary">New puzzle</button>
+      <form class="idform" id="idform" autocomplete="off" novalidate>
+        <label for="pid">Play a specific puzzle</label>
+        <div class="idrow">
+          <input id="pid" inputmode="numeric" maxlength="12" placeholder="7-digit ID" spellcheck="false" aria-describedby="idnote iderr">
+          <button type="submit">Play</button>
+        </div>
+        <p class="err" id="iderr" role="alert"></p>
+        <p class="note" id="idnote" style="margin:8px 0 0">Every puzzle has an ID, shown above the board. Share it and anyone can play the same puzzle.</p>
+      </form>
+    </section>
+
+    <section aria-labelledby="hth">
+      <h2 id="hth">How to play</h2>
+      <ul class="rules">
+        <li>Every dot gets <b>exactly two lines</b>, and the printed lines are part of the loop.</li>
+        <li>The finished loop is <b>one single loop</b>. Smaller closed loops turn amber.</li>
+        <li><b>Drag</b> across dots to draw. Drag along a line to erase it.</li>
+        <li><b>Tap a gap</b> to draw, tap again for ×, which means “no line here”. Right-click marks × directly.</li>
+        <li>Start in the corners: a corner dot has only two neighbours, so both lines are forced.</li>
+        <li><b>Each size and difficulty keeps its own game.</b> Switch freely and pick up where you left off.</li>
+      </ul>
+      <label class="check"><input type="checkbox" id="mist"> Show mistakes as I go</label>
+      <p class="tlabel" id="tmh">Timer</p>
+      <div class="seg two" role="radiogroup" aria-labelledby="tmh" aria-describedby="tmnote">
+        <input type="radio" name="timer" id="tm-open" value="open"><label for="tm-open">While open</label>
+        <input type="radio" name="timer" id="tm-start" value="start"><label for="tm-start">Since start</label>
+      </div>
+      <p class="note" id="tmnote">While open pauses when you leave the page. Since start counts from your first move, even while you’re away.</p>
+      <button id="reveal" class="link">Show solution</button>
+    </section>
+
+    <section aria-labelledby="bth">
+      <h2 id="bth">Best times</h2>
+      <div class="scroll"><table id="best"></table></div>
+      <p class="note" id="count" style="margin-top:10px"></p>
+      <button id="cset" class="link">Cookie settings</button>
+    </section>
+  </aside>
+</main>
+
+<dialog id="confirm" aria-labelledby="cfh" aria-describedby="cfp">
+  <form method="dialog">
+    <h2 id="cfh"></h2>
+    <p id="cfp"></p>
+    <div class="dbtns">
+      <button value="keep" autofocus>Cancel</button>
+      <button value="replace" id="cfok" class="primary"></button>
+    </div>
+  </form>
+</dialog>
+
+<section class="consent" id="consent" aria-labelledby="cth" hidden>
+  <div class="wrap">
+    <p><b id="cth">Save your progress?</b> With cookies, Loop Trail remembers your settings, your game for each size and difficulty, and your best times on this device. Nothing is used for ads or tracking. <span id="cstate"></span></p>
+    <div class="btns"><button id="cyes" class="solid">Accept</button><button id="cno" class="solid">Decline</button></div>
+  </div>
+</section>
+
+<script src="engine.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const svg = $('board'), sheet = $('sheet'), msg = $('msg');
+  const LV = ['Easy', 'Medium', 'Hard'];
+  const NOTES = ['Every step follows from the dot rules.', 'A couple of spots need a quick “what if”.', 'Fewer printed lines. Expect several “what ifs”.'];
+  const SIZES = [6, 8, 10, 12], OLD_KEYS = ['looptrail:v1', 'sloyfe:v1'];
+  let P = null, g = null, given, solSet, marks, A = null;
+  let hist = [], redo = [], elapsed = 0, runStart = null, solved = false, started = false, hints = 0, revealed = false;
+  let t0 = 0, te = 0; // wall-clock time of the first move and of the solve
+  let flash = null, flashT = 0, revealArm = false, revealT = 0, drag = null;
+  let prefs = { size: 8, level: 0, mistakes: false, timer: 'open' }, best = {}, count = 0;
+  // one game per size + difficulty, keyed "8-0"; prefs.size/level is the one on the board
+  let games = {};
+  const cache = new Map(), undoMem = new Map();
+  const key = (size, level) => `${size}-${level}`;
+  const label = (size, level) => `${size}×${size} ${LV[level]}`;
+
+  const fmt = ms => {
+    const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+  };
+  // timer "open" counts only while the page is showing; "start" counts from the first move
+  const active = () => elapsed + (runStart ? Date.now() - runStart : 0);
+  const now = () => (prefs.timer === 'start' && t0 ? (te || Date.now()) - t0 : active());
+  const slotTime = s => (prefs.timer === 'start' && s.t0 ? (s.te || Date.now()) - s.t0 : +s.t || 0);
+  const startClock = () => { if (!runStart && !solved) runStart = Date.now(); };
+  const stopClock = () => { if (runStart) { elapsed += Date.now() - runStart; runStart = null; } };
+  const isOn = e => given[e] || marks[e] === 1;
+  const say = (t, ok) => { msg.textContent = t; msg.className = ok ? 'msg ok' : 'msg'; };
+
+  const snap = () => { stash(); return { games, prefs, best, count }; };
+  const puzzle = id => { if (!cache.has(id)) cache.set(id, LoopTrail.fromId(id)); return cache.get(id); };
+  const slotOf = id => { const q = LoopTrail.parseId(id); return q && SIZES.includes(q.size) ? key(q.size, q.level) : null; };
+  const ongoing = s => !!(s && s.st && !s.s);
+
+  // the game on the board, written into its slot
+  function stash() {
+    if (!P) return;
+    games[key(P.size, P.level)] = { id: P.id, m: marks.some(x => x) ? pack(marks) : '', t: Math.round(active()), t0, te, s: +solved, st: +started, h: hints, r: +revealed };
+    undoMem.set(P.id, { hist, redo });
+  }
+
+  /* ---- storage: cookies, written only after the player accepts ---- */
+  // Where cookies are blocked (a cross-site frame, file://) the same values go
+  // to localStorage instead, under the same consent.
+  const AGE = 180 * 86400;
+  const framed = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+  const https = location.protocol === 'https:';
+  const attrs = age => `; path=/; max-age=${age}; ` + (framed && https ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Lax' + (https ? '; Secure' : ''));
+  const readCookie = k => { try { const m = document.cookie.match(new RegExp('(?:^|; )' + k + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : null; } catch (e) { return null; } };
+  const writeCookie = (k, v, age) => { try { document.cookie = k + '=' + encodeURIComponent(v) + attrs(age); } catch (e) {} };
+  let consent = null, noCookies = false;
+  const store = {
+    get(k) { const c = readCookie(k); if (c !== null) return c; try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) {
+      if (!noCookies) { writeCookie(k, v, AGE); if (readCookie(k) === v) return; noCookies = true; }
+      try { localStorage.setItem(k, v); } catch (e) {}
+    },
+    del(k) { writeCookie(k, '', 0); try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  const readJSON = k => { try { return JSON.parse(store.get(k) || 'null'); } catch (e) { return null; } };
+
+  // board marks, three edges per letter
+  const B27 = 'abcdefghijklmnopqrstuvwxyzA';
+  const pack = m => { let s = ''; for (let i = 0; i < m.length; i += 3) s += B27[m[i] + 3 * (m[i + 1] | 0) + 9 * (m[i + 2] | 0)]; return s; };
+  const unpack = (s, E) => {
+    const m = [];
+    for (let i = 0; i < E; i++) m.push(Math.floor(B27.indexOf(s[(i / 3) | 0]) / [1, 3, 9][i % 3]) % 3);
+    return m.every(x => x >= 0) ? m : null;
+  };
+
+  // one cookie per size + difficulty, e.g. lt_g8_0
+  const ALL = SIZES.flatMap(s => [0, 1, 2].map(l => key(s, l)));
+  const slotName = k => 'lt_g' + k.replace('-', '_');
+  const writeSlot = k => { if (games[k]) store.set(slotName(k), JSON.stringify(games[k])); else store.del(slotName(k)); };
+
+  function save() {
+    stash();
+    if (consent !== 'yes') return;
+    store.set('lt_prefs', JSON.stringify(prefs));
+    store.set('lt_best', JSON.stringify({ n: count, t: best }));
+    if (P) writeSlot(key(P.size, P.level));
+  }
+  function load() {
+    if (consent !== 'yes') return null;
+    const pr = readJSON('lt_prefs') || {}, bs = readJSON('lt_best');
+    const s = { prefs: pr, best: (bs && bs.t) || {}, count: (bs && +bs.n) || 0, games: {} };
+    for (const k of ALL) { const v = readJSON(slotName(k)); if (v && slotOf(v.id) === k) s.games[k] = v; }
+    // the single saved game of the previous version goes into its slot and stays on the board
+    const old = readJSON('lt_game'), ok = old && slotOf(old.id);
+    if (ok) { if (!s.games[ok]) s.games[ok] = old; [pr.size, pr.level] = ok.split('-').map(Number); }
+    if (old) { store.del('lt_game'); if (ok) store.set(slotName(ok), JSON.stringify(s.games[ok])); }
+    return s;
+  }
+
+  function showConsent(focus) {
+    $('cstate').textContent = consent === 'yes' ? 'You’ve accepted. Declining deletes what’s saved.' : consent === 'no' ? 'You’ve declined, so nothing is saved.' : '';
+    $('consent').hidden = false;
+    if (focus) $('cyes').focus();
+  }
+  function choose(yes) {
+    consent = yes ? 'yes' : 'no';
+    store.set('lt_consent', consent);
+    // best times saved by earlier versions move over on accept, and are deleted either way
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem(OLD_KEYS[0]) || localStorage.getItem(OLD_KEYS[1]) || 'null'); OLD_KEYS.forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    if (yes && old) {
+      for (const [k, t] of Object.entries(old.best || {})) if (+t > 0 && !(best[k] <= +t)) best[k] = +t;
+      count += +old.count || 0;
+      renderBest();
+    }
+    if (yes) { save(); Object.keys(games).forEach(writeSlot); }
+    else ['lt_prefs', 'lt_best', 'lt_game', ...ALL.map(slotName)].forEach(k => store.del(k));
+    $('consent').hidden = true;
+    say(yes ? 'Your progress is saved on this device.' : 'Nothing is saved on this device.');
+  }
+
+  // degrees, closed loops that are too small, and whether the whole loop is done
+  function analyze() {
+    const V = g.V, deg = new Int8Array(V), bad = new Set(), seen = new Uint8Array(V);
+    for (let e = 0; e < g.E; e++) if (isOn(e)) { deg[g.eu[e]]++; deg[g.ev[e]]++; }
+    let full = false, done = 0;
+    for (let v = 0; v < V; v++) if (deg[v] === 2) done++;
+    for (let v = 0; v < V; v++) {
+      if (seen[v] || !deg[v]) continue;
+      const verts = [], edges = [], st = [v];
+      seen[v] = 1;
+      while (st.length) {
+        const x = st.pop(); verts.push(x);
+        for (const e of g.inc[x]) {
+          if (!isOn(e)) continue;
+          const y = g.eu[e] === x ? g.ev[e] : g.eu[e];
+          if (y > x) edges.push(e);
+          if (!seen[y]) { seen[y] = 1; st.push(y); }
+        }
+      }
+      const loop = verts.every(x => deg[x] === 2) && edges.length === verts.length;
+      if (loop && verts.length === V) full = true;
+      else if (loop) edges.forEach(e => bad.add(e));
+    }
+    return { deg, bad, full, done };
+  }
+
+  function loopPath() {
+    const N = P.size;
+    let prev = -1, cur = 0, d = 'M0 0';
+    for (let i = 0; i < g.V; i++) {
+      for (const e of g.inc[cur]) {
+        if (!isOn(e)) continue;
+        const nx = g.eu[e] === cur ? g.ev[e] : g.eu[e];
+        if (nx !== prev) { prev = cur; cur = nx; break; }
+      }
+      d += `L${cur % N} ${(cur / N) | 0}`;
+    }
+    return d + 'Z';
+  }
+
+  function render() {
+    if (!P) return;
+    const N = P.size, pad = 0.6, W = N - 1 + 2 * pad;
+    svg.setAttribute('viewBox', `${-pad} ${-pad} ${W} ${W}`);
+    const xy = v => [v % N, (v / N) | 0];
+    let h = `<rect class="frame" x="${-pad + .1}" y="${-pad + .1}" width="${W - .2}" height="${W - .2}"/>`;
+    for (let e = 0; e < g.E; e++) {
+      const [x1, y1] = xy(g.eu[e]), [x2, y2] = xy(g.ev[e]);
+      const fl = flash && flash.has(e) ? ' flash' : '';
+      if (marks[e] === 2 && !given[e]) {
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, k = .085;
+        const wr = (prefs.mistakes || fl) && solSet[e] ? ' wrong' : '';
+        h += `<path class="x${wr}${fl}" d="M${mx - k} ${my - k}l${2 * k} ${2 * k}M${mx + k} ${my - k}l${-2 * k} ${2 * k}"/>`;
+      } else if (isOn(e)) {
+        let c = given[e] ? 'ln g' : 'ln p';
+        if (A.bad.has(e)) c += ' bad';
+        else if (!given[e] && !solSet[e] && (prefs.mistakes || fl)) c += ' wrong';
+        h += `<line class="${c}${fl}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      }
+    }
+    for (let v = 0; v < g.V; v++) {
+      const [x, y] = xy(v);
+      if (A.deg[v] > 2) h += `<circle class="ring" cx="${x}" cy="${y}" r=".22"/>`;
+      h += `<circle class="dot" cx="${x}" cy="${y}" r="${N > 10 ? .1 : .085}"/>`;
+    }
+    if (solved) h += `<path class="trail" pathLength="1" d="${loopPath()}"/>`;
+    svg.innerHTML = h;
+  }
+
+  function updateBar() {
+    if (!P) return;
+    $('clock').textContent = fmt(now());
+    $('meta').textContent = `${P.size}×${P.size} · ${LV[P.level]}`;
+    $('pidbtn').textContent = `ID ${P.id}`;
+    $('prog').textContent = `${A.done} of ${g.V} dots`;
+    $('prog').hidden = solved;
+    $('next').hidden = !solved;
+    $('undo').disabled = solved || !hist.length;
+    $('redo').disabled = solved || !redo.length;
+    $('hint').disabled = solved;
+    $('reset').disabled = solved || !marks.some(m => m);
+    $('reveal').disabled = solved;
+  }
+
+  function renderBest() {
+    let h = '<thead><tr><th>Size</th>' + LV.map(l => `<th>${l}</th>`).join('') + '</tr></thead><tbody>';
+    for (const s of [6, 8, 10, 12]) h += `<tr><td>${s}×${s}</td>` + LV.map((_, l) => `<td>${best[`${s}-${l}`] ? fmt(best[`${s}-${l}`]) : '–'}</td>`).join('') + '</tr>';
+    $('best').innerHTML = h + '</tbody>';
+    $('count').textContent = count ? `${count} puzzle${count > 1 ? 's' : ''} solved on this device. Times with hints don’t count.` : 'Times with hints don’t count.';
+  }
+
+  function win() {
+    solved = true; stopClock(); te = Date.now();
+    const t = now(), k = `${P.size}-${P.level}`;
+    if (revealed) { say('Solution shown. Try a new puzzle.'); return; }
+    count++;
+    let txt = `Solved in ${fmt(t)}`;
+    if (hints) txt += ` with ${hints} hint${hints > 1 ? 's' : ''}.`;
+    else {
+      txt += '.';
+      if (!best[k] || t < best[k]) { if (best[k]) txt += ' New best time!'; best[k] = t; }
+    }
+    say(txt, true);
+    renderBest();
+  }
+
+  function after() {
+    A = analyze();
+    if (A.full && !solved) win();
+    render(); updateBar(); save();
+  }
+
+  function commit(ch) {
+    if (!ch.length) { render(); return; }
+    hist.push(ch); redo = [];
+    if (!started) { started = true; t0 = Date.now(); startClock(); }
+    after();
+  }
+
+  function setFlash(set) {
+    flash = set; clearTimeout(flashT);
+    flashT = setTimeout(() => { flash = null; render(); }, 2200);
+  }
+
+  // s is a saved slot {m, t, s, st, h, r}; leave it out for a fresh start
+  function setPuzzle(p, s) {
+    P = { id: p.id, size: p.size, level: p.level, seed: p.seed, clues: p.clues, sol: p.sol };
+    g = LoopTrail.makeGrid(P.size, P.size);
+    given = new Uint8Array(g.E); P.clues.forEach(e => given[e] = 1);
+    solSet = new Uint8Array(g.E); P.sol.forEach(e => solSet[e] = 1);
+    marks = new Uint8Array(g.E);
+    const m = s && unpack(String(s.m || ''), g.E);
+    if (m) marks.set(m);
+    const u = s && undoMem.get(P.id);
+    hist = u ? u.hist : []; redo = u ? u.redo : [];
+    if (!s) undoMem.delete(P.id);
+    runStart = null; flash = null;
+    elapsed = (s && +s.t) || 0; solved = !!(s && s.s); started = !!(s && s.st);
+    // games saved before the timer setting have no start time: assume they ran without breaks
+    t0 = started ? (s && +s.t0) || Date.now() - elapsed : 0;
+    te = solved ? (s && +s.te) || t0 + elapsed : 0;
+    hints = (s && +s.h) || 0; revealed = !!(s && s.r);
+    prefs.size = P.size; prefs.level = P.level; syncPrefs();
+    A = analyze();
+    if (started && !solved && !document.hidden) startClock();
+    render(); updateBar(); save();
+  }
+
+  // puts the current game away, then shows puzzle id (from its slot s, or fresh)
+  let ticket = 0;
+  function openPuzzle(id, s, then) {
+    save();
+    const my = ++ticket;
+    const go = () => {
+      if (my !== ticket) return;
+      setPuzzle(puzzle(id), s);
+      sheet.classList.remove('busy');
+      if (then) then(P);
+    };
+    if (cache.has(id)) { go(); return; }
+    sheet.classList.add('busy'); say('Drawing the puzzle…');
+    setTimeout(go, 30);
+  }
+  function newPuzzle(size = prefs.size, level = prefs.level) {
+    const id = LoopTrail.makeId(size, level, Math.floor(Math.random() * 1e9));
+    openPuzzle(id, null, p => say(p.level === 0 && p.size <= 8 && !count ? 'Tip: start in a corner.' : ''));
+  }
+  // size or difficulty picked: back to that game, or a new one if there is none
+  function pick() {
+    const size = +document.querySelector('input[name=size]:checked').value;
+    const level = +document.querySelector('input[name=level]:checked').value;
+    $('lvlnote').textContent = NOTES[level];
+    if (P && key(P.size, P.level) === key(size, level)) return;
+    stash();
+    const s = games[key(size, level)];
+    if (s && !s.s) openPuzzle(s.id, s, () => say(s.st ? `Back to your ${label(size, level)} game.` : ''));
+    else newPuzzle(size, level);
+  }
+  function playId(ev) {
+    ev.preventDefault();
+    const inp = $('pid'), err = $('iderr'), raw = inp.value.trim();
+    const q = raw && LoopTrail.parseId(raw);
+    if (!raw) { err.textContent = 'Type a puzzle ID first.'; inp.focus(); return; }
+    if (!q || !SIZES.includes(q.size)) { err.textContent = 'No puzzle has that ID. Check the 7 digits.'; inp.focus(); return; }
+    err.textContent = '';
+    stash();
+    const cur = games[key(q.size, q.level)], name = label(q.size, q.level);
+    if (cur && cur.id === q.id && !cur.s) {
+      inp.value = '';
+      if (P && P.id === q.id) say(`You’re already playing puzzle ${q.id}.`);
+      else openPuzzle(q.id, cur, () => say(`Back to puzzle ${q.id}, your ${name} game.`));
+      return;
+    }
+    const go = () => { inp.value = ''; openPuzzle(q.id, null, () => say(`Puzzle ${q.id}: ${name}.`)); };
+    if (!ongoing(cur)) { go(); return; }
+    ask(`Replace your ${name} game?`,
+      `You have ${q.size === 8 ? 'an' : 'a'} ${name} game in progress: puzzle ${cur.id}, ${fmt(slotTime(cur))} on the clock. Puzzle ${q.id} is also ${name}, so playing it replaces that game.`,
+      `Replace my ${name} game`
+    ).then(yes => { if (yes) go(); else say(`Kept your ${name} game.`); });
+  }
+  function ask(title, text, yes) {
+    const d = $('confirm');
+    $('cfh').textContent = title; $('cfp').textContent = text; $('cfok').textContent = yes;
+    d.returnValue = '';
+    return new Promise(res => {
+      d.addEventListener('close', () => res(d.returnValue === 'replace'), { once: true });
+      d.showModal();
+    });
+  }
+  function copyId() {
+    if (!P) return;
+    const id = P.id, fail = () => say(`Puzzle ID: ${id}`);
+    try { navigator.clipboard.writeText(id).then(() => say(`Puzzle ID ${id} copied.`), fail); } catch (e) { fail(); }
+  }
+
+  /* ---- pointer input ---- */
+  function toGrid(ev) {
+    const pt = svg.createSVGPoint();
+    pt.x = ev.clientX; pt.y = ev.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    return { x: p.x, y: p.y };
+  }
+  function dotNear(p, rad) {
+    const N = P.size, c = Math.round(p.x), r = Math.round(p.y);
+    if (r < 0 || c < 0 || r >= N || c >= N) return -1;
+    return Math.hypot(p.x - c, p.y - r) <= rad ? r * N + c : -1;
+  }
+  function edgeNear(p) {
+    const N = P.size;
+    let best = -1, bd = 0.36;
+    const r = Math.round(p.y), c = Math.floor(p.x);
+    if (r >= 0 && r < N && c >= 0 && c < N - 1 && Math.abs(p.y - r) < bd) { bd = Math.abs(p.y - r); best = g.edge(r * N + c, r * N + c + 1); }
+    const c2 = Math.round(p.x), r2 = Math.floor(p.y);
+    if (c2 >= 0 && c2 < N && r2 >= 0 && r2 < N - 1 && Math.abs(p.x - c2) < bd) best = g.edge(r2 * N + c2, (r2 + 1) * N + c2);
+    return best;
+  }
+  function applyDrag(e) {
+    if (e < 0 || given[e]) return;
+    if (drag.mode === null) drag.mode = marks[e] === 1 ? 0 : 1;
+    if (drag.mode === 0 && marks[e] !== 1) return;
+    if (marks[e] === drag.mode) return;
+    drag.ch.push([e, marks[e], drag.mode]);
+    marks[e] = drag.mode;
+  }
+
+  svg.addEventListener('pointerdown', ev => {
+    if (!P || solved || ev.button === 1 || sheet.classList.contains('busy')) return;
+    ev.preventDefault();
+    try { svg.setPointerCapture(ev.pointerId); } catch (e) {}
+    const p = toGrid(ev);
+    drag = { id: ev.pointerId, p0: p, last: dotNear(p, .42), mode: null, ch: [], right: ev.button === 2 };
+  });
+  svg.addEventListener('pointermove', ev => {
+    if (!drag || ev.pointerId !== drag.id || drag.right) return;
+    const d = dotNear(toGrid(ev), .42);
+    if (d < 0 || d === drag.last) return;
+    const a = drag.last;
+    drag.last = d;
+    if (a < 0) return;
+    const N = P.size, ar = (a / N) | 0, ac = a % N, br = (d / N) | 0, bc = d % N;
+    if (ar !== br && ac !== bc) return;
+    const step = ar === br ? (bc > ac ? 1 : -1) : (br > ar ? N : -N);
+    for (let x = a; x !== d; x += step) applyDrag(g.edge(x, x + step));
+    A = analyze(); render(); updateBar();
+  });
+  const endDrag = ev => {
+    if (!drag || ev.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.ch.length && ev.type === 'pointerup' && dotNear(d.p0, .2) < 0) {
+      const e = edgeNear(d.p0);
+      if (e >= 0 && !given[e]) {
+        const to = d.right ? (marks[e] === 2 ? 0 : 2) : (marks[e] + 1) % 3;
+        d.ch.push([e, marks[e], to]);
+        marks[e] = to;
+      }
+    }
+    commit(d.ch);
+  };
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+  svg.addEventListener('contextmenu', ev => ev.preventDefault());
+
+  /* ---- tools ---- */
+  function undo() {
+    const c = hist.pop();
+    if (!c || solved) return;
+    for (let i = c.length - 1; i >= 0; i--) marks[c[i][0]] = c[i][1];
+    redo.push(c); after();
+  }
+  function redoIt() {
+    const c = redo.pop();
+    if (!c || solved) return;
+    for (const [e, , t] of c) marks[e] = t;
+    hist.push(c); after();
+  }
+  function hint() {
+    if (!P || solved) return;
+    const wrong = [];
+    for (let e = 0; e < g.E; e++) if (!given[e] && ((marks[e] === 1 && !solSet[e]) || (marks[e] === 2 && solSet[e]))) wrong.push(e);
+    hints++;
+    if (wrong.length) {
+      setFlash(new Set(wrong));
+      say(wrong.length === 1 ? 'The blinking mark is wrong.' : `The ${wrong.length} blinking marks are wrong.`);
+      render(); updateBar(); save();
+      return;
+    }
+    const known = [];
+    for (let e = 0; e < g.E; e++) if (isOn(e)) known.push(e);
+    let cands = [];
+    for (const lvl of [0, 1]) {
+      const r = LoopTrail.logicSolve(g, known, lvl);
+      if (!r.ok) break;
+      cands = P.sol.filter(e => r.s[e] === 1 && !isOn(e));
+      if (cands.length) break;
+    }
+    if (!cands.length) cands = P.sol.filter(e => !isOn(e));
+    if (!cands.length) return;
+    const e = cands[Math.floor(Math.random() * cands.length)];
+    setFlash(new Set([e]));
+    say('Added a line that follows from what’s on the board.');
+    const ch = [[e, marks[e], 1]];
+    marks[e] = 1;
+    commit(ch);
+  }
+  function clearBoard() {
+    const ch = [];
+    for (let e = 0; e < g.E; e++) if (marks[e]) { ch.push([e, marks[e], 0]); marks[e] = 0; }
+    if (ch.length) { commit(ch); say('Board cleared. Undo brings it back.'); }
+  }
+  function reveal() {
+    if (!P || solved) return;
+    const b = $('reveal');
+    if (!revealArm) {
+      revealArm = true; b.textContent = 'Tap again to show the solution';
+      clearTimeout(revealT);
+      revealT = setTimeout(() => { revealArm = false; b.textContent = 'Show solution'; }, 3500);
+      return;
+    }
+    revealArm = false; b.textContent = 'Show solution';
+    const ch = [];
+    for (let e = 0; e < g.E; e++) {
+      if (given[e]) continue;
+      const to = solSet[e] ? 1 : 0;
+      if (marks[e] !== to) { ch.push([e, marks[e], to]); marks[e] = to; }
+    }
+    revealed = true;
+    commit(ch);
+  }
+
+  $('undo').onclick = undo;
+  $('redo').onclick = redoIt;
+  $('hint').onclick = hint;
+  $('reset').onclick = clearBoard;
+  $('reveal').onclick = reveal;
+  $('new').onclick = () => newPuzzle();
+  $('next').onclick = () => newPuzzle();
+  $('idform').onsubmit = playId;
+  $('pid').oninput = () => { $('iderr').textContent = ''; };
+  $('pidbtn').onclick = copyId;
+  $('cyes').onclick = () => choose(true);
+  $('cno').onclick = () => choose(false);
+  $('cset').onclick = () => showConsent(true);
+  $('mist').onchange = ev => { prefs.mistakes = ev.target.checked; render(); save(); };
+  document.querySelectorAll('input[name=size], input[name=level]').forEach(i => i.onchange = pick);
+  document.querySelectorAll('input[name=timer]').forEach(i => i.onchange = () => { prefs.timer = i.value; $('clock').textContent = fmt(now()); save(); });
+  document.addEventListener('keydown', ev => {
+    if (!(ev.ctrlKey || ev.metaKey)) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); undo(); }
+    else if (k === 'y' || (k === 'z' && ev.shiftKey)) { ev.preventDefault(); redoIt(); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { stopClock(); save(); } else if (started && !solved) startClock();
+  });
+  window.addEventListener('pagehide', save);
+  setInterval(() => { if (P) $('clock').textContent = fmt(now()); }, 500);
+
+  function syncPrefs() {
+    const sz = $('s' + prefs.size) || $('s8'), lv = $('l' + prefs.level) || $('l0');
+    sz.checked = true; lv.checked = true;
+    prefs.size = +sz.value; prefs.level = +lv.value; prefs.mistakes = !!prefs.mistakes;
+    const tm = $('tm-' + prefs.timer) || $('tm-open');
+    tm.checked = true; prefs.timer = tm.value;
+    $('mist').checked = prefs.mistakes;
+    $('lvlnote').textContent = NOTES[prefs.level];
+  }
+
+  function start(data) {
+    if (!window.LoopTrail || !LoopTrail.fromId) { say('The puzzle engine did not load. Reload the page to try again.'); return; }
+    const c = store.get('lt_consent');
+    consent = c === 'yes' || c === 'no' ? c : null;
+    const s = data && data.games ? data : load();
+    if (s) {
+      if (s.prefs) prefs = Object.assign(prefs, s.prefs);
+      best = s.best || {}; count = +s.count || 0;
+      for (const [k, v] of Object.entries(s.games || {})) if (v && slotOf(v.id) === k) games[k] = v;
+    }
+    syncPrefs(); renderBest();
+    const cur = games[key(prefs.size, prefs.level)];
+    if (cur) openPuzzle(cur.id, cur, () => say('')); else newPuzzle();
+    if (!consent) showConsent(false);
+  }
+
+  // offline support when installed on a home screen (not inside a frame, where it is refused)
+  if ('serviceWorker' in navigator && !framed && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+  window.claude?.hot?.snapshot?.(() => snap());
+  if (window.claude?.hot?.ready) window.claude.hot.ready(start);
+  else start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
