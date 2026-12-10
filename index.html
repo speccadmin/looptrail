@@ -87,9 +87,20 @@ button:disabled{opacity:.35;cursor:default}
 .card .primary{width:100%}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
 .check input{width:20px;height:20px;accent-color:var(--pen);margin:0}
-.rules{margin:0;padding-left:20px}
-.rules li{margin-bottom:6px}
-.rules b{font-weight:600}
+.top .wrap{align-items:center}
+.hicons{display:flex;gap:2px;margin-left:auto;margin-right:-8px}
+.icon{width:44px;height:44px;padding:0;border:0;border-radius:10px;color:#fff;display:grid;place-items:center}
+.icon svg{width:26px;height:26px}
+.icon:focus-visible{outline-color:#fff}
+@media (hover:hover){.icon:hover:not(:disabled){background:rgb(255 255 255/.16)}}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.card .row2 .primary{width:auto}
+.sheetdlg{width:min(440px,calc(100vw - 24px));padding:16px 20px 20px}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -10px 8px 0}
+.dhead h2{margin:0}
+.x{width:44px;height:44px;padding:0;border:0;display:grid;place-items:center;color:var(--soft)}
+.x svg{width:22px;height:22px}
+.drow{display:flex;flex-wrap:wrap;gap:0 24px;border-top:1px solid var(--rule);margin-top:4px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:7px 6px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
@@ -97,15 +108,13 @@ th{font-weight:600;color:var(--soft);font-size:14px}
 th:first-child,td:first-child{text-align:left}
 .idbtn{font:500 15px/1 Barlow,system-ui,sans-serif;min-height:44px;padding:0;border:0;border-radius:0;color:var(--soft);text-decoration:underline dotted;text-underline-offset:4px;font-variant-numeric:tabular-nums}
 @media (hover:hover){.idbtn:hover:not(:disabled){background:none;color:var(--ink)}}
-.idform{border-top:1px solid var(--rule);margin-top:16px;padding-top:14px}
-.idform label{display:block;font-weight:600;margin-bottom:8px}
 .idrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .idrow input{font:600 18px/1 Barlow,system-ui,sans-serif;letter-spacing:.06em;font-variant-numeric:tabular-nums;width:100%;min-height:44px;padding:0 12px;border:1.5px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink)}
 .idrow input::placeholder{color:var(--soft);font-weight:500;letter-spacing:0}
 .idrow input:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
 .err{color:var(--trail);font-size:15px;margin:8px 0 0}
 .err:empty{display:none}
-.consent{position:sticky;bottom:0;z-index:5;background:var(--panel);border-top:1.5px solid var(--ink);box-shadow:0 -6px 20px rgb(0 0 0/.12)}
+.consent{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);border-top:1.5px solid var(--ink);box-shadow:0 -6px 20px rgb(0 0 0/.12)}
 .consent .wrap{display:flex;align-items:center;flex-wrap:wrap;gap:12px 28px;padding-top:14px;padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
 .consent p{margin:0;flex:1 1 420px}
 .consent .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:0 0 auto;min-width:240px}
@@ -121,14 +130,42 @@ dialog p{margin:0 0 20px}
   .game{grid-template-columns:minmax(0,640px)}
   .panel{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 }
-@media (max-width:600px){
-  h1{font-size:34px}
-  .top p{font-size:15px}
-  .top .wrap{padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:12px}
-  .game{padding-top:10px}
+/* phones: the whole game fits the screen and nothing scrolls. The page's
+   blocks become one grid (main and the board column are display:contents)
+   and the board takes whatever height is left. */
+@media (max-width:600px),(orientation:landscape) and (max-height:500px){
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{--side:max(12px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));display:grid;height:100dvh;row-gap:8px;touch-action:none}
+  .game,.boardcol{display:contents}
+  .top{grid-area:head}
+  .top .wrap{flex-wrap:nowrap;padding:calc(6px + env(safe-area-inset-top,0px)) calc(var(--side) + 4px) 6px}
+  .top p{display:none}
+  h1{font-size:30px}
+  .bar{grid-area:bar;margin:0;min-height:44px;padding-inline:var(--side)}
   .clock{font-size:28px}
-  .bar{min-height:44px}
+  .boardbox{grid-area:board;min-height:0;container-type:size;display:grid;place-items:center;padding-inline:var(--side)}
+  .sheet{width:min(100cqw,100cqh);height:min(100cqw,100cqh)}
+  .tools{grid-area:tools;margin:0;padding-inline:var(--side)}
+  .tools button{padding:0 6px}
+  .msg{grid-area:msg;margin:0;padding-inline:var(--side);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+  .panel{grid-area:panel;padding:0 var(--side) calc(10px + env(safe-area-inset-bottom,0px))}
+  .card{background:none;padding:0;border-radius:0}
+  .card h2,#lvlnote{display:none}
+  .seg{margin-bottom:8px}
+  .sheetdlg{touch-action:pan-y;margin:auto 0 0;width:100%;max-width:none;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);border-radius:18px 18px 0 0;padding:14px calc(var(--side) + 8px) calc(20px + env(safe-area-inset-bottom,0px))}
+  #iddlg{margin:calc(env(safe-area-inset-top,0px) + 12px) auto auto;width:calc(100% - 24px);border-radius:16px;padding-bottom:20px}
   .consent .btns{flex-basis:100%}
+}
+@media (max-width:600px){
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;grid-template-areas:"head" "bar" "board" "tools" "msg" "panel"}
+}
+/* phone on its side: board on the left, everything else on the right */
+@media (orientation:landscape) and (max-height:500px){
+  body{grid-template-columns:minmax(0,1fr) minmax(260px,36%);grid-template-rows:auto auto auto auto minmax(0,1fr);grid-template-areas:"bar head" "board tools" "board msg" "board panel" "board .";column-gap:0}
+  .top{border-radius:0 0 0 14px}
+  .top .wrap{padding-top:6px}
+  .bar{padding-top:env(safe-area-inset-top,0px)}
+  .boardbox{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 }
 @media (prefers-reduced-motion:reduce){
   .trail{animation:none;stroke-dashoffset:0}
@@ -141,6 +178,14 @@ dialog p{margin:0 0 20px}
   <div class="wrap">
     <h1>Loop Trail</h1>
     <p>Draw one closed loop through every dot.</p>
+    <div class="hicons">
+      <button class="icon" id="bestbtn" aria-label="Best times" title="Best times">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5A3.5 3.5 0 0 1 16.5 11M12 14v5M8 20h8"/></svg>
+      </button>
+      <button class="icon" id="setbtn" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><defs><rect id="tooth" x="10.4" y="1.6" width="3.2" height="4.4" rx="1"/></defs><g fill="currentColor"><use href="#tooth"/><use href="#tooth" transform="rotate(45 12 12)"/><use href="#tooth" transform="rotate(90 12 12)"/><use href="#tooth" transform="rotate(135 12 12)"/><use href="#tooth" transform="rotate(180 12 12)"/><use href="#tooth" transform="rotate(225 12 12)"/><use href="#tooth" transform="rotate(270 12 12)"/><use href="#tooth" transform="rotate(315 12 12)"/></g><circle cx="12" cy="12" r="6.6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12" cy="12" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+    </div>
   </div>
 </header>
 
@@ -153,9 +198,11 @@ dialog p{margin:0 0 20px}
       <span class="meta" id="prog"></span>
       <button id="next" class="primary" hidden>Next puzzle</button>
     </div>
-    <figure class="sheet" id="sheet">
-      <svg id="board" role="img" aria-label="Puzzle board"></svg>
-    </figure>
+    <div class="boardbox">
+      <figure class="sheet" id="sheet">
+        <svg id="board" role="img" aria-label="Puzzle board"></svg>
+      </figure>
+    </div>
     <div class="tools">
       <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
       <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
@@ -180,46 +227,46 @@ dialog p{margin:0 0 20px}
         <input type="radio" name="level" id="l2" value="2"><label for="l2">Hard</label>
       </div>
       <p class="note" id="lvlnote"></p>
-      <button id="new" class="primary">New puzzle</button>
-      <form class="idform" id="idform" autocomplete="off" novalidate>
-        <label for="pid">Play a specific puzzle</label>
-        <div class="idrow">
-          <input id="pid" inputmode="numeric" maxlength="12" placeholder="7-digit ID" spellcheck="false" aria-describedby="idnote iderr">
-          <button type="submit">Play</button>
-        </div>
-        <p class="err" id="iderr" role="alert"></p>
-        <p class="note" id="idnote" style="margin:8px 0 0">Every puzzle has an ID, shown above the board. Share it and anyone can play the same puzzle.</p>
-      </form>
-    </section>
-
-    <section aria-labelledby="hth">
-      <h2 id="hth">How to play</h2>
-      <ul class="rules">
-        <li>Every dot gets <b>exactly two lines</b>, and the printed lines are part of the loop.</li>
-        <li>The finished loop is <b>one single loop</b>. Smaller closed loops turn amber.</li>
-        <li><b>Drag</b> across dots to draw. Drag along a line to erase it.</li>
-        <li><b>Tap a gap</b> to draw, tap again for ×, which means “no line here”. Right-click marks × directly.</li>
-        <li>Start in the corners: a corner dot has only two neighbours, so both lines are forced.</li>
-        <li><b>Each size and difficulty keeps its own game.</b> Switch freely and pick up where you left off.</li>
-      </ul>
-      <label class="check"><input type="checkbox" id="mist"> Show mistakes as I go</label>
-      <p class="tlabel" id="tmh">Timer</p>
-      <div class="seg two" role="radiogroup" aria-labelledby="tmh" aria-describedby="tmnote">
-        <input type="radio" name="timer" id="tm-open" value="open"><label for="tm-open">While open</label>
-        <input type="radio" name="timer" id="tm-start" value="start"><label for="tm-start">Since start</label>
+      <div class="row2">
+        <button id="new" class="primary">New puzzle</button>
+        <button id="byid">Play by ID</button>
       </div>
-      <p class="note" id="tmnote">While open pauses when you leave the page. Since start counts from your first move, even while you’re away.</p>
-      <button id="reveal" class="link">Show solution</button>
-    </section>
-
-    <section aria-labelledby="bth">
-      <h2 id="bth">Best times</h2>
-      <div class="scroll"><table id="best"></table></div>
-      <p class="note" id="count" style="margin-top:10px"></p>
-      <button id="cset" class="link">Cookie settings</button>
     </section>
   </aside>
 </main>
+
+<dialog id="setdlg" class="sheetdlg" aria-labelledby="seth">
+  <div class="dhead"><h2 id="seth">Settings</h2><button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+  <label class="check"><input type="checkbox" id="mist"> Show mistakes as I go</label>
+  <p class="tlabel" id="tmh">Timer</p>
+  <div class="seg two" role="radiogroup" aria-labelledby="tmh" aria-describedby="tmnote">
+    <input type="radio" name="timer" id="tm-open" value="open"><label for="tm-open">While open</label>
+    <input type="radio" name="timer" id="tm-start" value="start"><label for="tm-start">Since start</label>
+  </div>
+  <p class="note" id="tmnote">While open pauses when you leave the page. Since start counts from your first move, even while you’re away.</p>
+  <div class="drow">
+    <button id="reveal" class="link">Show solution</button>
+    <button id="cset" class="link">Cookie settings</button>
+  </div>
+</dialog>
+
+<dialog id="bestdlg" class="sheetdlg" aria-labelledby="bth">
+  <div class="dhead"><h2 id="bth">Best times</h2><button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+  <div class="scroll"><table id="best"></table></div>
+  <p class="note" id="count" style="margin:10px 0 0"></p>
+</dialog>
+
+<dialog id="iddlg" class="sheetdlg" aria-labelledby="idh">
+  <div class="dhead"><h2 id="idh">Play a specific puzzle</h2><button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+  <form id="idform" autocomplete="off" novalidate>
+    <div class="idrow">
+      <input id="pid" inputmode="numeric" maxlength="12" placeholder="7-digit ID" spellcheck="false" aria-label="Puzzle ID" aria-describedby="idnote iderr" autofocus>
+      <button type="submit">Play</button>
+    </div>
+    <p class="err" id="iderr" role="alert"></p>
+    <p class="note" id="idnote" style="margin:10px 0 0">Every puzzle has a 7-digit ID, shown above the board. Share it and anyone can play the same puzzle.</p>
+  </form>
+</dialog>
 
 <dialog id="confirm" aria-labelledby="cfh" aria-describedby="cfp">
   <form method="dialog">
@@ -546,12 +593,12 @@ dialog p{margin:0 0 20px}
     stash();
     const cur = games[key(q.size, q.level)], name = label(q.size, q.level);
     if (cur && cur.id === q.id && !cur.s) {
-      inp.value = '';
+      inp.value = ''; $('iddlg').close();
       if (P && P.id === q.id) say(`You’re already playing puzzle ${q.id}.`);
       else openPuzzle(q.id, cur, () => say(`Back to puzzle ${q.id}, your ${name} game.`));
       return;
     }
-    const go = () => { inp.value = ''; openPuzzle(q.id, null, () => say(`Puzzle ${q.id}: ${name}.`)); };
+    const go = () => { inp.value = ''; $('iddlg').close(); openPuzzle(q.id, null, () => say(`Puzzle ${q.id}: ${name}.`)); };
     if (!ongoing(cur)) { go(); return; }
     ask(`Replace your ${name} game?`,
       `You have ${q.size === 8 ? 'an' : 'a'} ${name} game in progress: puzzle ${cur.id}, ${fmt(slotTime(cur))} on the clock. Puzzle ${q.id} is also ${name}, so playing it replaces that game.`,
@@ -678,7 +725,7 @@ dialog p{margin:0 0 20px}
     if (!cands.length) return;
     const e = cands[Math.floor(Math.random() * cands.length)];
     setFlash(new Set([e]));
-    say('Added a line that follows from what’s on the board.');
+    say('Added a line that follows from the board.');
     const ch = [[e, marks[e], 1]];
     marks[e] = 1;
     commit(ch);
@@ -698,6 +745,7 @@ dialog p{margin:0 0 20px}
       return;
     }
     revealArm = false; b.textContent = 'Show solution';
+    $('setdlg').close();
     const ch = [];
     for (let e = 0; e < g.E; e++) {
       if (given[e]) continue;
@@ -720,7 +768,16 @@ dialog p{margin:0 0 20px}
   $('pidbtn').onclick = copyId;
   $('cyes').onclick = () => choose(true);
   $('cno').onclick = () => choose(false);
-  $('cset').onclick = () => showConsent(true);
+  $('cset').onclick = () => { $('setdlg').close(); showConsent(true); };
+  $('setbtn').onclick = () => $('setdlg').showModal();
+  $('bestbtn').onclick = () => { renderBest(); $('bestdlg').showModal(); };
+  $('byid').onclick = () => { $('iderr').textContent = ''; $('iddlg').showModal(); };
+  // close buttons, and a tap outside a sheet closes it
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+  document.querySelectorAll('.sheetdlg').forEach(d => d.addEventListener('click', ev => {
+    const r = d.getBoundingClientRect();
+    if (ev.target === d && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom)) d.close();
+  }));
   $('mist').onchange = ev => { prefs.mistakes = ev.target.checked; render(); save(); };
   document.querySelectorAll('input[name=size], input[name=level]').forEach(i => i.onchange = pick);
   document.querySelectorAll('input[name=timer]').forEach(i => i.onchange = () => { prefs.timer = i.value; $('clock').textContent = fmt(now()); save(); });
